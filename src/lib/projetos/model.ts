@@ -16,4 +16,19 @@ export function projectProgress(tasks: Pick<Task,'progresso'>[]) { return tasks.
 export function canViewProject(admin: boolean, share?: Share) { return admin || !!share; }
 export function canUpdateTask(admin: boolean, share: Share|undefined, userId: string, responsible: string|null) { return admin || (share?.permissao==='edicao' && userId===responsible); }
 export function formatDate(date: string) { return new Date(`${date.slice(0,10)}T12:00:00`).toLocaleDateString('pt-BR'); }
+const dayMs = 24 * 60 * 60 * 1000;
+function utcDay(date: string) { return Date.parse(`${date}T00:00:00Z`); }
+export function addDays(date: string, days: number) { return new Date(utcDay(date) + days * dayMs).toISOString().slice(0, 10); }
+export function applyPredecessor(task: TaskInput, predecessor: Task) {
+ const inicioMinimo = addDays(predecessor.fim, 1);
+ if (task.inicio >= inicioMinimo) return { ...task, predecessora_id: predecessor.id };
+ const duration = Number.isFinite(utcDay(task.fim)) && Number.isFinite(utcDay(task.inicio)) ? Math.max(0, Math.round((utcDay(task.fim) - utcDay(task.inicio)) / dayMs)) : 0;
+ return { ...task, predecessora_id: predecessor.id, inicio: inicioMinimo, fim: addDays(inicioMinimo, duration) };
+}
+export function predecessorError(task: Pick<TaskInput, 'inicio' | 'predecessora_id'>, predecessor: Pick<Task, 'id' | 'fim'> | null | undefined) {
+ if (!task.predecessora_id) return null;
+ if (!predecessor || predecessor.id !== task.predecessora_id) return 'A predecessora deve ser uma tarefa deste projeto.';
+ if (task.inicio <= predecessor.fim) return `A tarefa deve começar após o término da predecessora (${formatDate(predecessor.fim)}).`;
+ return null;
+}
 export const primaryAction = 'bg-primary! text-primary-foreground! hover:bg-primary/90! [&_svg]:text-primary-foreground!';

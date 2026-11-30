@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { projectSchema, taskSchema } from '@/lib/projetos/model';
+import { projectSchema, taskSchema, predecessorError } from '@/lib/projetos/model';
 import type { Project, Task, Phase, Share, Person, Update } from '@/lib/projetos/model';
 const idSchema = z.object({id:z.string().uuid()});
 async function admin(db:any) { const r=await db.rpc('projeto_e_admin'); if(r.error) throw new Error(r.error.message); if(!r.data) throw new Error('Apenas administradores podem realizar esta ação.'); }
@@ -26,7 +26,11 @@ export const saveProject = createServerFn({method:'POST'}).middleware([requireSu
  return checked(r) as {id:string};
 });
 export const saveTask = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid().optional(),projectId:z.string().uuid(),task:taskSchema}).parse(d)).handler(async({data,context})=>{
- const db=context.supabase; await admin(db); const r=data.id ? await db.from('projeto_tarefas').update(data.task).eq('id',data.id).eq('projeto_id',data.projectId).select('id').single() : await db.from('projeto_tarefas').insert({...data.task,projeto_id:data.projectId}).select('id').single();
+ const db=context.supabase; await admin(db);
+ if(data.id && data.task.predecessora_id===data.id) throw new Error('A tarefa não pode ser predecessora dela mesma.');
+ const predecessor=data.task.predecessora_id ? checked(await db.from('projeto_tarefas').select('id,fim').eq('id',data.task.predecessora_id).eq('projeto_id',data.projectId).maybeSingle()) as Pick<Task,'id'|'fim'>|null : null;
+ const relationError=predecessorError(data.task,predecessor); if(relationError) throw new Error(relationError);
+ const r=data.id ? await db.from('projeto_tarefas').update(data.task).eq('id',data.id).eq('projeto_id',data.projectId).select('id').single() : await db.from('projeto_tarefas').insert({...data.task,projeto_id:data.projectId}).select('id').single();
  return checked(r) as {id:string};
 });
 export const addPhase = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({projectId:z.string().uuid(),nome:z.string().trim().min(1).max(120),ordem:z.number().int()}).parse(d)).handler(async({data,context})=>{
