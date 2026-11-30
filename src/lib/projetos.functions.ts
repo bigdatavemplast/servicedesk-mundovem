@@ -42,3 +42,8 @@ export const deleteTask = createServerFn({method:'POST'}).middleware([requireSup
  checked(await db.from('projeto_tarefas').update({predecessora_id:null}).eq('predecessora_id',data.taskId).eq('projeto_id',data.projectId));
  checked(await db.from('projeto_tarefas').delete().eq('id',data.taskId).eq('projeto_id',data.projectId)); return {ok:true};
 });
+export const deletePhase = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({phaseId:z.string().uuid(),projectId:z.string().uuid()}).parse(d)).handler(async({data,context})=>{
+ const db=context.supabase; await admin(db);
+ checked(await db.from('projeto_tarefas').update({fase_id:null}).eq('fase_id',data.phaseId).eq('projeto_id',data.projectId));
+ checked(await db.from('projeto_fases').delete().eq('id',data.phaseId).eq('projeto_id',data.projectId)); return {ok:true};
+});

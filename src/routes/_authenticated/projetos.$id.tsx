@@ -58,7 +58,7 @@ function ProjectDetail() {
       </TabsContent>
       <TabsContent value="tarefas" className="space-y-4">
         {isAdmin && <PhaseForm projectId={p.id} order={phases.length} />}
-        <ProjectWbs title={p.titulo} tasks={tasks} phases={phases} people={people} isAdmin={isAdmin} onAdd={(faseId) => { setEditing(undefined); setDefaultPhase(faseId); setTaskOpen(true); }} onEdit={(t) => { setEditing(t); setTaskOpen(true); }} />
+        <ProjectWbs projectId={p.id} title={p.titulo} tasks={tasks} phases={phases} people={people} isAdmin={isAdmin} onAdd={(faseId) => { setEditing(undefined); setDefaultPhase(faseId); setTaskOpen(true); }} onEdit={(t) => { setEditing(t); setTaskOpen(true); }} />
       </TabsContent>
       <TabsContent value="atualizacoes" className="space-y-4">
         {canUpdate && <UpdateForm projectId={p.id} />}

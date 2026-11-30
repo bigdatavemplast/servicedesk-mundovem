@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Check, Diamond, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Check, Diamond, Plus, Trash2 } from 'lucide-react';
+import { useServerFn } from '@tanstack/react-start';
+import { useQueryClient } from '@tanstack/react-query';
+import { deletePhase } from '@/lib/projetos.functions';
 import type { Task, Phase, Person } from '@/lib/projetos/model';
 import { formatDate, projectProgress } from '@/lib/projetos/model';
 import { Button } from '@/components/ui/button';
@@ -13,8 +16,14 @@ function Bar({ value }: { value: number }) {
   return <div className="flex items-center gap-2"><div className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-muted"><div className={`h-full ${value >= 100 ? 'bg-green-700' : 'bg-primary'}`} style={{ width: `${value}%` }} /></div><span className="w-10 text-right text-xs tabular-nums">{value}%</span></div>;
 }
 
-export function ProjectWbs({ title, tasks, phases, people, isAdmin, onAdd, onEdit }: { title: string; tasks: Task[]; phases: Phase[]; people: Person[]; isAdmin: boolean; onAdd: (phaseId: string | null) => void; onEdit: (t: Task) => void }) {
+export function ProjectWbs({ projectId, title, tasks, phases, people, isAdmin, onAdd, onEdit }: { projectId: string; title: string; tasks: Task[]; phases: Phase[]; people: Person[]; isAdmin: boolean; onAdd: (phaseId: string | null) => void; onEdit: (t: Task) => void }) {
   const [resource, setResource] = useState('todos');
+  const removePhase = useServerFn(deletePhase); const qc = useQueryClient(); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  async function delPhase(g: Row) {
+    const msg = g.tasks.length ? `Excluir a fase "${g.nome}"? As ${g.tasks.length} tarefa(s) dela não serão apagadas e passarão para "Sem fase".` : `Excluir a fase "${g.nome}"?`;
+    if (!window.confirm(msg)) return; setBusy(true); setError('');
+    try { await removePhase({ data: { phaseId: g.id, projectId } }); await qc.invalidateQueries({ queryKey: ['projects'] }); } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível excluir a fase'); } finally { setBusy(false); }
+  }
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const name = (id: string | null) => people.find(p => p.id === id)?.nome ?? '';
   const visible = resource === 'todos' ? tasks : tasks.filter(t => t.responsavel_id === resource);
@@ -38,6 +47,7 @@ export function ProjectWbs({ title, tasks, phases, people, isAdmin, onAdd, onEdi
       <Button size="sm" variant="outline" onClick={() => setClosed(new Set())}>Expandir tudo</Button>
       <Button size="sm" variant="outline" onClick={() => setClosed(new Set(['root', ...groups.map(g => g.id)]))}>Recolher tudo</Button>
     </div>
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="overflow-x-auto rounded-md border">
       <table className="w-full min-w-[760px] text-sm">
         <thead className="bg-muted/50 text-left text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Título</th><th className="px-3 py-2 font-medium">Recursos</th><th className="px-3 py-2 font-medium">Início</th><th className="px-3 py-2 font-medium">Término</th><th className="px-3 py-2 font-medium">Progresso</th>{isAdmin && <th className="px-3 py-2" />}</tr></thead>
@@ -50,7 +60,7 @@ export function ProjectWbs({ title, tasks, phases, people, isAdmin, onAdd, onEdi
             <tr key={g.id} className="border-t bg-muted/40 font-semibold">
               <td className="py-2 pl-8 pr-3"><button type="button" className="inline-flex items-center gap-1" aria-expanded={open} onClick={() => toggle(g.id)}>{open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}{g.nome}</button></td>
               <td /><td className="px-3 py-2">{s.inicio && formatDate(s.inicio)}</td><td className="px-3 py-2">{s.fim && formatDate(s.fim)}</td><td className="px-3 py-2"><Bar value={projectProgress(g.tasks)} /></td>
-              {isAdmin && <td className="px-3 py-2 text-right"><Button size="sm" variant="ghost" onClick={() => onAdd(g.id === 'sem-fase' ? null : g.id)}><Plus />Tarefa</Button></td>}
+              {isAdmin && <td className="px-3 py-2 text-right"><Button size="sm" variant="ghost" onClick={() => onAdd(g.id === 'sem-fase' ? null : g.id)}><Plus />Tarefa</Button>{g.id !== 'sem-fase' && <Button size="icon" variant="ghost" title="Excluir fase" aria-label={`Excluir fase ${g.nome}`} disabled={busy} onClick={() => void delPhase(g)}><Trash2 className="text-destructive" /></Button>}</td>}
             </tr>,
             ...(open ? (g.tasks.length ? g.tasks.map(t => <tr key={t.id} className="border-t">
               <td className="py-2 pl-14 pr-3"><span className="inline-flex items-center gap-2">{t.marco ? <Diamond className="size-3.5 shrink-0 text-primary" /> : <Check className={`size-4 shrink-0 ${t.progresso >= 100 ? 'text-green-700' : 'text-muted-foreground'}`} />}{t.titulo}</span></td>
