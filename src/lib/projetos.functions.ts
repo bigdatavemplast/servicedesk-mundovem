@@ -37,3 +37,8 @@ export const shareProject = createServerFn({method:'POST'}).middleware([requireS
 });
 export const updateTaskProgress = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({taskId:z.string().uuid(),progress:z.number().int().min(0).max(100)}).parse(d)).handler(async({data,context})=>{checked(await context.supabase.rpc('projeto_atualizar_progresso',{p_tarefa:data.taskId,p_progresso:data.progress})); return {ok:true};});
 export const addProjectUpdate = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({projectId:z.string().uuid(),entregas:z.string().trim().max(10000),proximos_passos:z.string().trim().max(10000),impedimentos:z.string().trim().max(10000)}).refine(v=>!!(v.entregas||v.proximos_passos||v.impedimentos),'Preencha pelo menos uma atualização.').parse(d)).handler(async({data,context})=>{checked(await context.supabase.from('projeto_atualizacoes').insert({projeto_id:data.projectId,autor_id:context.userId,entregas:data.entregas,proximos_passos:data.proximos_passos,impedimentos:data.impedimentos}));return {ok:true};});
+export const deleteTask = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({taskId:z.string().uuid(),projectId:z.string().uuid()}).parse(d)).handler(async({data,context})=>{
+ const db=context.supabase; await admin(db);
+ checked(await db.from('projeto_tarefas').update({predecessora_id:null}).eq('predecessora_id',data.taskId).eq('projeto_id',data.projectId));
+ checked(await db.from('projeto_tarefas').delete().eq('id',data.taskId).eq('projeto_id',data.projectId)); return {ok:true};
+});
